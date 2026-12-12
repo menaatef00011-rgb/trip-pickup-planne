@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trip pickup planner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--bg:#f6f5f1;--panel:#ffffff;--ink:#3b4048;--mute:#7c828c;--line:#e4e1da;--accent:#6f9fb8;--accent2:#8fb89a;--warn:#d9a08b;--soft:#eef3f5;--good:#e5f0e7;--mid:#f6efdf;--bad:#f6e4df}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,Segoe UI,Arial,sans-serif}
+h1{font-size:28px;line-height:1.1;margin:0 0 4px;font-weight:700}
+h2{font-size:17px;margin:0 0 10px;font-weight:600}
+header{padding:22px 24px 14px;border-bottom:1px solid var(--line);background:var(--panel)}
+header p{margin:0;color:var(--mute);max-width:900px}
+main{display:grid;grid-template-columns:minmax(0,470px) minmax(0,1fr);gap:18px;padding:18px 24px 40px;max-width:1600px;margin:auto}
+@media(max-width:1000px){main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+.row{display:grid;grid-template-columns:28px minmax(0,1fr) 70px 32px;gap:6px;align-items:start;margin-bottom:8px}
+.row.p{grid-template-columns:28px minmax(0,1fr) 32px}
+.row.d{grid-template-columns:28px minmax(0,1fr)}
+.dot{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:600;color:#fff;margin-top:8px}
+input,select{font:inherit;font-size:14px;width:100%;padding:8px 9px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.nm{font-size:13px;margin-bottom:4px;padding:5px 8px}
+.st{font-size:12px;color:var(--mute);margin-top:3px;overflow-wrap:anywhere}
+.st.ok{color:#5f8f6b}.st.err{color:#b9705c}
+button{font:inherit;font-size:14px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:8px 12px;cursor:pointer;min-height:38px}
+button:hover{background:var(--soft)}
+button.main{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600;padding:11px 18px;font-size:15px}
+button.main:hover{background:#5f8ea7}
+button.x{padding:0;width:32px;height:36px;color:var(--mute)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+label{font-size:13px;color:var(--mute);display:block;margin-bottom:3px}
+#map{height:460px;border-radius:12px;border:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:12.5px;color:var(--mute);font-weight:600}
+.scroll{overflow-x:auto}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:2px 9px;border-radius:20px;font-weight:600;font-size:13px;color:#fff;white-space:nowrap}
+.big{font-size:15px;font-weight:600}
+.sub{color:var(--mute);font-size:12.5px}
+.hm td{text-align:center;font-variant-numeric:tabular-nums}
+.hm td:first-child{text-align:left}
+.best{outline:2px solid #8fb89a;outline-offset:-2px;font-weight:700}
+.msg{padding:10px 12px;border-radius:8px;background:var(--soft);font-size:14px;margin-top:10px}
+.msg.err{background:var(--bad)}
+.trips{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.tc{border:1px solid var(--line);border-radius:10px;padding:12px;border-left-width:6px}
+.tc ol{margin:6px 0 8px;padding-left:20px}
+a{color:#4f7f99}
+.hide{display:none}
+.two{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:6px}
+.sw{display:flex;flex-direction:column;align-items:center;gap:3px;margin-top:8px;font-size:11.5px;color:var(--mute);cursor:pointer}
+.sw input{appearance:none;width:40px;height:22px;border-radius:12px;background:#d9d6cf;position:relative;padding:0;border:0;cursor:pointer;transition:background .15s}
+.sw input::after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s}
+.sw input:checked{background:var(--accent2)}.sw input:checked::after{left:21px}
+.row.off{opacity:.5}
+.ph{font-size:12.5px;white-space:nowrap}.ph a{text-decoration:none}
+.wa{color:#5f9a76}
+details summary{cursor:pointer;color:var(--mute);font-size:13.5px}
+.leaflet-container{font:inherit}
+</style>
+</head>
+<body>
+<header>
+<h1>Trip pickup planner</h1>
+<p>Paste Google Maps links for each trip's start (with the driver's phone), the shared destination and each person's pickup point and phone. Switch off any trip that isn't running today. The planner works out how many minutes each pickup adds to each trip, then assigns everyone to the car with the smallest detour, keeping within free seats.</p>
+</header>
+
+<main>
+<section>
+  <div class="card">
+    <h2>1 · Trips (starting points)</h2>
+    <div id="trips"></div>
+    <div class="bar"><button id="addTrip">+ Add trip</button><span class="sub">Seats = free seats for passengers</span></div>
+  </div>
+
+  <div class="card">
+    <h2>2 · Destination</h2>
+    <div class="row d"><div class="dot" style="background:#5d6770">D</div>
+      <div><input class="nm" id="destName" placeholder="Destination name"><input id="destLink" placeholder="Google Maps link or lat, lng"><div class="st" id="destSt"></div></div></div>
+  </div>
+
+  <div class="card">
+    <h2>3 · People to pick up</h2>
+    <div id="persons"></div>
+    <button id="addPerson">+ Add person</button>
+  </div>
+
+  <div class="card">
+    <h2>4 · Routing</h2>
+    <div class="grid2">
+      <div><label for="engine">Routing engine</label>
+        <select id="engine"><option value="osrm">OpenStreetMap roads (free, no traffic)</option><option value="google">Google Maps (live traffic, API key)</option></select></div>
+      <div><label for="maxExtra">Max extra time per pickup (min)</label><input id="maxExtra" type="number" min="0" placeholder="No limit"></div>
+    </div>
+    <div id="gBox" class="hide" style="margin-top:8px">
+      <div class="grid2">
+        <div><label for="gKey">Google Maps API key (Routes API enabled)</label><input id="gKey" type="password" placeholder="AIza…"></div>
+        <div><label for="depart">Departure time</label><input id="depart" type="datetime-local"></div>
+      </div>
+      <div class="sub" style="margin-top:4px">Leave departure empty for "leave now". The key is kept only in this browser.</div>
+    </div>
+    <div class="bar" style="margin-top:14px">
+      <button class="main" id="run">Find best trips</button>
+      <button id="example">Load example</button>
+      <button id="clear">Clear all</button>
+    </div>
+    <div id="status"></div>
+  </div>
+</section>
+
+<section>
+  <div class="card" id="resCard">
+    <h2>Suggested trip for each person</h2>
+    <div class="scroll"><table id="resTbl"><thead><tr><th>Person</th><th>Best trip / driver</th><th>Extra time</th><th>Extra distance</th><th>Pickup</th><th>Other options</th></tr></thead><tbody><tr><td colspan="6" class="sub">Results appear here after you press "Find best trips".</td></tr></tbody></table></div>
+    <div class="bar" style="margin-top:10px"><button id="copy">Copy results</button><button id="csv">Download CSV</button></div>
+  </div>
+
+  <div class="card"><div id="map"></div></div>
+
+  <div class="card">
+    <h2>Trips after pickups</h2>
+    <div class="trips" id="tripCards"><div class="sub">—</div></div>
+  </div>
+
+  <div class="card">
+    <h2>Extra minutes if each person joins each trip alone</h2>
+    <div class="scroll" id="heat"><div class="sub">—</div></div>
+  </div>
+
+  <details class="card"><summary>How it works</summary>
+    <p class="sub">For every trip the planner gets the road travel time and distance between all points in one routing request. The extra time for a person on a trip is (start → person → destination) minus (start → destination). People are then assigned so the total added time is smallest: the hardest-to-place person is placed first, and the plan is improved by moving and swapping people between cars while respecting free seats. When a car carries more than one person, the best pickup order is found by trying every order. Each car's final route opens in Google Maps so you can check it against Google's own suggestions.</p>
+    <p class="sub">Links: full Google Maps place links work best (the pin's coordinates are read from the link). Short links (maps.app.goo.gl) can't be read; open them first and copy the full address from the browser bar. You can also type coordinates like 24.7707, 46.5932.</p>
+  </details>
+</section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const COLORS=['#7fa7c9','#e0a596','#94c29d','#b9a1d3','#e2bf74','#84c1c1','#d39cba','#a4b180','#b5a28c','#8fa2d1','#c9b38a','#9cb7a8'];
+const PCOL='#8c8f96';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let state={trips:[],dest:{name:'',link:''},persons:[],engine:'osrm',key:'',depart:'',maxExtra:''};
+let last=null;
+
+const EXAMPLE={
+ trips:[
+  ['Trip 1 – شاهي الكوخ','https://www.google.com/maps/place/%D8%B4%D8%A7%D9%87%D9%8A+%D8%A7%D9%84%D9%83%D9%88%D8%AE%E2%80%AD/@24.7701492,46.5918974,620m/data=!3m1!1e3!4m6!3m5!1s0x3e2ee10010059eed:0x4120a1638ddf471f!8m2!3d24.7707915!4d46.5932861!16s'],
+  ['Trip 2 – Dallah Fisheries','https://www.google.com/maps/place/Dallah+Fisheries/@24.758125,46.6651362,1804m/data=!3m1!1e3!4m6!3m5!1s0x3e2ee2b69e724f79:0xce4f06f17340b29!8m2!3d24.7517851!4d46.6738479!16s'],
+  ['Trip 3 – Hoya bin Tamim','https://www.google.com/maps/place/Hoya+bin+Tamim/@24.760841,46.7756845,160m/data=!3m1!1e3!4m6!3m5!1s0x3e2f01002be079f9:0xd5aaba4c7ba9854b!8m2!3d24.7609867!4d46.7762862!16s'],
+  ['Trip 4 – حديقة الفارسي','https://www.google.com/maps/place/%D8%AD%D8%AF%D9%8A%D9%82%D8%A9+%D8%A7%D9%84%D9%81%D8%A7%D8%B1%D8%B3%D9%8A%E2%80%AD/@24.7812575,46.7944217,338m/data=!3m1!1e3!4m6!3m5!1s0x3e2f0119482f2cf1:0x86ec87f40183852!8m2!3d24.7820794!4d46.7949833!16s'],
+  ['Trip 5 – Prever Hotel','https://www.google.com/maps/place/Prever+Hotel/@24.6820508,46.7812453,317m/data=!3m1!1e3!4m6!3m5!1s0x3e2f07b7942cd499:0xeea56760fe234530!8m2!3d24.6821371!4d46.7837294!16s'],
+  ['Trip 6 – Hayat Alriyadh Hotel','https://www.google.com/maps/place/Hayat+Alriyadh+Hotel/@24.6533044,46.7092484,389m/data=!3m1!1e3!4m9!3m8!1s0x3e2f05618be15939:0x9c6e9766bff1a6de!5m2!4m1!1i2!8m2!3d24.6522715!4d46.7081062!16s'],
+  ['Trip 7 – Aljanoub Hotel','https://www.google.com/maps/place/Aljanoub+Hotel,+Albathaa+St.+Haraj+bin+Gasim+Algadeem/@24.5993264,46.7336081,225m/data=!3m1!1e3!4m9!3m8!1s0x3e2f0f4e2cb6db45:0xaea4402314c718b6!5m2!4m1!1i2!8m2!3d24.5993865!4d46.7339992!16s']
+ ],
+ dest:['Fastdell logistic company','https://www.google.com/maps/place/Fastdell+logistic+company/@24.8698528,46.8403278,389m/data=!3m1!1e3!4m6!3m5!1s0x3e2e55001469e643:0x4f630a1c108fd75c!8m2!3d24.8704658!4d46.8402968!16s'],
+ persons:[
+  ['Person 1 – شركة قصة منتج','https://www.google.com/maps/place/%D8%B4%D8%B1%D9%83%D8%A9+%D9%82%D8%B5%D8%A9+%D9%85%D9%86%D8%AA%D8%AC%E2%80%AD/@24.7739757,46.6956845,347m/data=!3m1!1e3!4m6!3m5!1s0x3e2efd0044a6b61d:0x1059ca16b6e4a2d!8m2!3d24.7735833!4d46.6957006!16s'],
+  ['Person 2 – FYNE Coffee','https://www.google.com/maps/place/FYNE+COFFEE/@24.8107535,46.598102,657m/data=!3m1!1e3!4m6!3m5!1s0x3e2ee509d8a76375:0x65cc9480693c0de3!8m2!3d24.8107772!4d46.5975632!16s'],
+  ['Person 3 – بيت ابناء ابو سيف الدين','https://www.google.com/maps/place/%D8%A8%D9%8A%D8%AA/@24.671783,46.792205,248m/data=!3m1!1e3!4m6!3m5!1s0x3e2f07006733ed9f:0xad17a80842714aaf!8m2!3d24.6719647!4d46.7935469!16s']
+ ]
+};
+
+/* ---------- link parsing ---------- */
+function parseLink(s){
+  s=(s||'').trim(); if(!s) return {empty:true};
+  if(/goo\.gl|maps\.app/i.test(s)) return {err:'Short link – open it and paste the full Google Maps address instead'};
+  let m, t=s; try{t=decodeURIComponent(s)}catch(e){}
+  const d=[...t.matchAll(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/g)];
+  if(d.length){m=d[d.length-1];return ok(+m[1],+m[2],t)}
+  if(m=t.match(/[?&](?:q|query|ll|destination|daddr|center)=(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/i)) return ok(+m[1],+m[2],t);
+  if(m=t.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/)) return ok(+m[1],+m[2],t,true);
+  if(m=t.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,\s]\s*(-?\d+(?:\.\d+)?)\s*$/)) return ok(+m[1],+m[2],t);
+  return {err:'No coordinates found in this link'};
+}
+function ok(lat,lng,t,approx){
+  if(Math.abs(lat)>90||Math.abs(lng)>180) return {err:'Coordinates out of range'};
+  let name=''; const m=t.match(/\/place\/([^/@]+)/); if(m) name=m[1].replace(/\+/g,' ').replace(/[‎‏‪-‮]/g,'').trim();
+  return {lat,lng,name,approx};
+}
+
+/* ---------- inputs UI ---------- */
+function rowStatus(p){
+  if(p.empty) return '<div class="st">Paste a link</div>';
+  if(p.err) return `<div class="st err">✗ ${esc(p.err)}</div>`;
+  return `<div class="st ok">✓ ${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}${p.approx?' (map centre – pin not found, check)':''}</div>`;
+}
+function renderInputs(){
+  $('#trips').innerHTML=state.trips.map((t,i)=>`<div class="row${t.active===false?' off':''}"><div class="dot" style="background:${COLORS[i%COLORS.length]}">T${i+1}</div>
+   <div><div class="two"><input class="nm" data-k="trips.${i}.name" value="${esc(t.name)}" placeholder="Trip ${i+1} name"><input class="nm" data-k="trips.${i}.phone" type="tel" value="${esc(t.phone||'')}" placeholder="Driver phone"></div><input data-k="trips.${i}.link" value="${esc(t.link)}" placeholder="Google Maps link or lat, lng">${rowStatus(parseLink(t.link))}</div>
+   <div><input data-k="trips.${i}.seats" type="number" min="0" max="8" value="${esc(t.seats)}" title="Free seats" aria-label="Free seats">
+    <label class="sw"><input type="checkbox" data-act="${i}" ${t.active!==false?'checked':''} aria-label="Trip active">${t.active!==false?'Active':'Inactive'}</label></div>
+   <button class="x" data-del="trips.${i}" aria-label="Remove trip">✕</button></div>`).join('');
+  $('#persons').innerHTML=state.persons.map((p,i)=>`<div class="row p"><div class="dot" style="background:${PCOL}">P${i+1}</div>
+   <div><div class="two"><input class="nm" data-k="persons.${i}.name" value="${esc(p.name)}" placeholder="Person ${i+1} name"><input class="nm" data-k="persons.${i}.phone" type="tel" value="${esc(p.phone||'')}" placeholder="Phone"></div><input data-k="persons.${i}.link" value="${esc(p.link)}" placeholder="Google Maps link or lat, lng">${rowStatus(parseLink(p.link))}</div>
+   <button class="x" data-del="persons.${i}" aria-label="Remove person">✕</button></div>`).join('');
+  $('#destName').value=state.dest.name; $('#destLink').value=state.dest.link;
+  $('#destSt').outerHTML=rowStatus(parseLink(state.dest.link)).replace('<div class="st','<div id="destSt" class="st');
+  $('#engine').value=state.engine; $('#gKey').value=state.key; $('#depart').value=state.depart; $('#maxExtra').value=state.maxExtra;
+  $('#gBox').classList.toggle('hide',state.engine!=='google');
+}
+function save(){try{localStorage.setItem('tpp-state',JSON.stringify(state))}catch(e){}}
+function load(){try{const s=JSON.parse(localStorage.getItem('tpp-state'));if(s&&s.trips)state=Object.assign(state,s)}catch(e){}}
+
+document.addEventListener('input',e=>{
+  const k=e.target.dataset.k; if(!k) return;
+  const [grp,i,f]=k.split('.'); state[grp][+i][f]=e.target.value; save();
+  if(f==='link'&&e.target.nextElementSibling){ const p=parseLink(e.target.value); const st=e.target.nextElementSibling; st.outerHTML=rowStatus(p);
+    const nm=e.target.previousElementSibling; if(!nm.value&&p.name){nm.value=p.name;state[grp][+i].name=p.name;save()} }
+});
+document.addEventListener('change',e=>{
+  const a=e.target.dataset.act; if(a==null) return; state.trips[+a].active=e.target.checked; save(); renderInputs(); drawMarkersOnly();
+});
+document.addEventListener('click',e=>{
+  const d=e.target.dataset.del; if(!d) return; const [g,i]=d.split('.'); state[g].splice(+i,1); save(); renderInputs();
+});
+$('#destName').oninput=e=>{state.dest.name=e.target.value;save()};
+$('#destLink').oninput=e=>{state.dest.link=e.target.value;const p=parseLink(e.target.value);$('#destSt').outerHTML=rowStatus(p).replace('<div class="st','<div id="destSt" class="st');if(!state.dest.name&&p.name){state.dest.name=p.name;$('#destName').value=p.name}save()};
+$('#engine').onchange=e=>{state.engine=e.target.value;save();renderInputs()};
+$('#gKey').oninput=e=>{state.key=e.target.value;save()};
+$('#depart').oninput=e=>{state.depart=e.target.value;save()};
+$('#maxExtra').oninput=e=>{state.maxExtra=e.target.value;save()};
+$('#addTrip').onclick=()=>{state.trips.push({name:'',phone:'',link:'',seats:4,active:true});save();renderInputs()};
+$('#addPerson').onclick=()=>{state.persons.push({name:'',phone:'',link:''});save();renderInputs()};
+$('#example').onclick=()=>{state.trips=EXAMPLE.trips.map(([n,l])=>({name:n,phone:'',link:l,seats:4,active:true}));state.dest={name:EXAMPLE.dest[0],link:EXAMPLE.dest[1]};state.persons=EXAMPLE.persons.map(([n,l])=>({name:n,link:l}));save();renderInputs();drawMarkersOnly()};
+$('#clear').onclick=()=>{state.trips=[{name:'',phone:'',link:'',seats:4,active:true}];state.dest={name:'',link:''};state.persons=[{name:'',link:''}];save();renderInputs()};
+
+function status(html,err){$('#status').innerHTML=html?`<div class="msg${err?' err':''}">${html}</div>`:''}
+
+/* ---------- routing matrix ---------- */
+async function matrixOSRM(pts){
+  const c=pts.map(p=>`${p.lng},${p.lat}`).join(';');
+  const r=await fetch(`https://router.project-osrm.org/table/v1/driving/${c}?annotations=duration,distance`);
+  if(!r.ok) throw new Error('OpenStreetMap routing server returned '+r.status);
+  const j=await r.json(); if(j.code!=='Ok') throw new Error('Routing failed: '+(j.message||j.code));
+  return {T:j.durations,Dm:j.distances};
+}
+async function matrixGoogle(pts,origIdx,destIdx){
+  const N=pts.length, T=[...Array(N)].map(()=>Array(N).fill(null)), Dm=[...Array(N)].map(()=>Array(N).fill(null));
+  const wp=p=>({waypoint:{location:{latLng:{latitude:p.lat,longitude:p.lng}}}});
+  const per=Math.max(1,Math.floor(600/destIdx.length));
+  for(let s=0;s<origIdx.length;s+=per){
+    const oi=origIdx.slice(s,s+per);
+    const body={origins:oi.map(k=>wp(pts[k])),destinations:destIdx.map(k=>wp(pts[k])),travelMode:'DRIVE',routingPreference:'TRAFFIC_AWARE'};
+    if(state.depart){const dt=new Date(state.depart); if(dt>new Date()) body.departureTime=dt.toISOString();}
+    const r=await fetch('https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':state.key.trim(),'X-Goog-FieldMask':'originIndex,destinationIndex,duration,distanceMeters,condition,status'},body:JSON.stringify(body)});
+    const txt=await r.text(); let j; try{j=JSON.parse(txt)}catch(e){throw new Error('Google response could not be read')}
+    if(!r.ok||!Array.isArray(j)) throw new Error('Google: '+((j.error&&j.error.message)||r.status));
+    for(const e of j){ if(e.condition&&e.condition!=='ROUTE_EXISTS') continue;
+      const a=oi[e.originIndex||0], b=destIdx[e.destinationIndex||0];
+      T[a][b]=parseFloat(e.duration)||0; Dm[a][b]=e.distanceMeters||0; }
+  }
+  return {T,Dm};
+}
+
+/* ---------- optimisation ---------- */
+function perms(a){if(a.length<=1)return [a.slice()];const out=[];a.forEach((x,i)=>{for(const p of perms(a.filter((_,j)=>j!==i)))out.push([x,...p])});return out}
+function makeSolver(T,Dm,n,m){
+  const D=n+m, P=j=>n+j;
+  const pathT=(i,ord)=>{let c=i,t=0;for(const j of ord){t+=T[c][P(j)];c=P(j)}return t+T[c][D]};
+  const pathD=(i,ord)=>{let c=i,t=0;for(const j of ord){t+=Dm[c][P(j)];c=P(j)}return t+Dm[c][D]};
+  const best=(i,set)=>{ if(!set.length) return {ord:[],t:T[i][D]};
+    let cand=set.length<=6?perms(set):[set]; let b=null;
+    for(const o of cand){const t=pathT(i,o); if(t!=null&&!isNaN(t)&&(!b||t<b.t)) b={ord:o,t}}
+    return b||{ord:set,t:Infinity}; };
+  const solo=(i,j)=>T[i][P(j)]+T[P(j)][D]-T[i][D];
+  const soloD=(i,j)=>Dm[i][P(j)]+Dm[P(j)][D]-Dm[i][D];
+  return {best,solo,soloD,pathT,pathD,D,P};
+}
+function assign(S,n,m,seats,maxExtraSec){
+  const cars=[...Array(n)].map(()=>[]); const cur=[...Array(n)].map((_,i)=>S.best(i,[]).t);
+  const left=new Set([...Array(m).keys()]), none=[];
+  const delta=(i,j)=>S.best(i,[...cars[i],j]).t-cur[i];
+  const okExtra=(i,j,d)=>!(maxExtraSec>0)||d<=maxExtraSec;
+  while(left.size){
+    let pick=null;
+    for(const j of left){
+      const opts=[];
+      for(let i=0;i<n;i++){ if(cars[i].length>=seats[i]) continue; const d=delta(i,j); if(isFinite(d)&&okExtra(i,j,d)) opts.push({i,d}); }
+      opts.sort((a,b)=>a.d-b.d);
+      if(!opts.length){ if(!pick||pick.regret!==Infinity) pick={j,none:true,regret:Infinity}; continue; }
+      const regret=opts.length>1?opts[1].d-opts[0].d:1e9;
+      if(!pick||(!pick.none&&(regret>pick.regret||(regret===pick.regret&&opts[0].d<pick.d)))) pick={j,i:opts[0].i,d:opts[0].d,regret};
+    }
+    left.delete(pick.j);
+    if(pick.none){none.push(pick.j);continue}
+    cars[pick.i].push(pick.j); cur[pick.i]=S.best(pick.i,cars[pick.i]).t;
+  }
+  // improvement: move & swap
+  const total=()=>cars.reduce((s,c,i)=>s+S.best(i,c).t,0);
+  const valid=()=>cars.every((c,i)=>{if(!(maxExtraSec>0))return true;const b=S.best(i,c);return b.t-S.best(i,[]).t<=maxExtraSec*Math.max(1,c.length)});
+  let improved=true,guard=0;
+  while(improved&&guard++<60){ improved=false; const base=total();
+    for(let a=0;a<n&&!improved;a++) for(const j of [...cars[a]]) for(let b=0;b<n&&!improved;b++){ if(a===b) continue;
+      if(cars[b].length<seats[b]){ cars[a]=cars[a].filter(x=>x!==j); cars[b].push(j);
+        if(total()<base-1&&valid()) {improved=true;break} cars[b].pop(); cars[a].push(j); }
+      for(const k of [...cars[b]]){ if(improved) break;
+        cars[a]=cars[a].map(x=>x===j?k:x); cars[b]=cars[b].map(x=>x===k?j:x);
+        if(total()<base-1&&valid()){improved=true;break}
+        cars[a]=cars[a].map(x=>x===k?j:x); cars[b]=cars[b].map(x=>x===j?k:x); }
+    } }
+  return {cars,none};
+}
+
+/* ---------- formatting ---------- */
+const fmin=s=>{const m=Math.round(s/60);return m<60?`${m} min`:`${Math.floor(m/60)} h ${m%60} min`};
+const fplus=s=>{const m=Math.round(s/60);return (m>=0?'+':'−')+Math.abs(m)+' min'};
+const fkm=d=>(d>=0?'+':'−')+(Math.abs(d)/1000).toFixed(1)+' km';
+const gm=(a,b,w)=>`https://www.google.com/maps/dir/?api=1&origin=${a.lat},${a.lng}&destination=${b.lat},${b.lng}${w.length?'&waypoints='+encodeURIComponent(w.map(p=>p.lat+','+p.lng).join('|')):''}&travelmode=driving`;
+const waNum=s=>{let d=String(s||'').replace(/\D/g,'');if(d.startsWith('00'))d=d.slice(2);if(/^05\d{8}$/.test(d))d='966'+d.slice(1);else if(/^5\d{8}$/.test(d))d='966'+d;return d};
+const phone=s=>s&&String(s).trim()?`<span class="ph"><a href="tel:${esc(String(s).replace(/[^\d+]/g,''))}">📞 ${esc(s)}</a> · <a class="wa" href="https://wa.me/${waNum(s)}" target="_blank" rel="noopener">WhatsApp</a></span>`:'<span class="sub">no phone</span>';
+const heatBg=m=>m<=5?'var(--good)':m<=15?'var(--mid)':'var(--bad)';
+
+/* ---------- map ---------- */
+let map,layer;
+function initMap(){
+  if(typeof L==='undefined'){ $('#map').innerHTML='<div class="sub" style="padding:16px">Map library could not load (no internet?). Results still work.</div>'; return }
+  map=L.map('map').setView([24.72,46.70],11);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{attribution:'© OpenStreetMap, © CARTO',maxZoom:19}).addTo(map);
+  layer=L.layerGroup().addTo(map);
+}
+function pin(p,color,label,title){
+  return L.marker([p.lat,p.lng],{icon:L.divIcon({className:'',iconSize:[30,30],iconAnchor:[15,15],
+    html:`<div style="width:30px;height:30px;border-radius:50%;background:${color};color:#fff;font:600 11px Inter,sans-serif;display:grid;place-items:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.25)">${label}</div>`})}).bindTooltip(esc(title));
+}
+function collect(){
+  const trips=state.trips.map((t,i)=>({...t,i,p:parseLink(t.link)})).filter(t=>t.p.lat!=null&&t.active!==false);
+  const persons=state.persons.map((t,i)=>({...t,i,p:parseLink(t.link)})).filter(t=>t.p.lat!=null);
+  const dest=parseLink(state.dest.link);
+  return {trips,persons,dest};
+}
+function drawMarkersOnly(){
+  if(!map) return; layer.clearLayers(); const {trips,persons,dest}=collect(); const b=[];
+  trips.forEach(t=>{pin(t.p,COLORS[t.i%COLORS.length],'T'+(t.i+1),t.name||'Trip '+(t.i+1)).addTo(layer);b.push([t.p.lat,t.p.lng])});
+  persons.forEach(t=>{pin(t.p,PCOL,'P'+(t.i+1),t.name||'Person '+(t.i+1)).addTo(layer);b.push([t.p.lat,t.p.lng])});
+  if(dest.lat!=null){pin(dest,'#5d6770','D',state.dest.name||'Destination').addTo(layer);b.push([dest.lat,dest.lng])}
+  if(b.length) map.fitBounds(b,{padding:[30,30]});
+}
+async function drawRoutes(res){
+  if(!map) return; drawMarkersOnly();
+  for(const c of res.cars){
+    const pts=[c.trip.p,...c.ord.map(j=>res.persons[j].p),res.dest];
+    const col=COLORS[c.trip.i%COLORS.length]; const has=c.ord.length>0;
+    let ll=pts.map(p=>[p.lat,p.lng]);
+    try{ const r=await fetch(`https://router.project-osrm.org/route/v1/driving/${pts.map(p=>p.lng+','+p.lat).join(';')}?overview=full&geometries=geojson`);
+      const j=await r.json(); if(j.routes&&j.routes[0]) ll=j.routes[0].geometry.coordinates.map(([x,y])=>[y,x]); }catch(e){}
+    L.polyline(ll,{color:col,weight:has?5:2.5,opacity:has?.9:.55,dashArray:has?null:'6 6'}).addTo(layer).bindTooltip(esc(c.trip.name||'Trip '+(c.trip.i+1)));
+  }
+}
+
+/* ---------- run ---------- */
+$('#run').onclick=async()=>{
+  const {trips,persons,dest}=collect();
+  if(!trips.length) return status('Add at least one active trip with a readable link.',1);
+  if(dest.lat==null) return status('Add a readable destination link.',1);
+  if(!persons.length) return status('Add at least one person with a readable link.',1);
+  const off=state.trips.filter(t=>t.active===false).length, badT=state.trips.length-off-trips.length, badP=state.persons.length-persons.length;
+  if(state.engine==='google'&&!state.key.trim()) return status('Enter your Google Maps API key, or switch to OpenStreetMap roads.',1);
+  status('Getting road times…');
+  const pts=[...trips.map(t=>t.p),...persons.map(t=>t.p),dest]; const n=trips.length,m=persons.length;
+  let M;
+  try{
+    if(state.engine==='google'){ const o=[...Array(n+m).keys()], d=[...Array(m).keys()].map(j=>n+j).concat([n+m]); M=await matrixGoogle(pts,o,d); }
+    else M=await matrixOSRM(pts);
+  }catch(e){ return status(esc(e.message)+'. Check your internet connection'+(state.engine==='google'?', API key and that the Routes API is enabled.':'.'),1) }
+  const S=makeSolver(M.T,M.Dm,n,m);
+  const seats=trips.map(t=>Math.max(0,parseInt(t.seats)||0));
+  const maxX=(parseFloat(state.maxExtra)||0)*60;
+  const {cars,none}=assign(S,n,m,seats,maxX);
+  const carInfo=cars.map((c,i)=>{const b=S.best(i,c);return {trip:trips[i],ord:b.ord,t:b.t,d:S.pathD(i,b.ord),bt:S.best(i,[]).t,bd:M.Dm[i][S.D]}});
+  const res={trips,persons,dest,cars:carInfo,none,S,M,n,m};
+  last=res; renderResults(res);
+  status(`Done using ${state.engine==='google'?'Google Maps live traffic':'OpenStreetMap roads (no live traffic)'}.`+(badT||badP?` ${badT+badP} row(s) skipped because their link couldn't be read.`:'')+(off?` ${off} inactive trip(s) left out.`:''));
+  drawRoutes(res);
+};
+
+function personRows(res){
+  const {S,trips,persons,cars,none,n}=res; const rows=[];
+  persons.forEach((p,j)=>{
+    const ci=cars.findIndex(c=>c.ord.includes(j));
+    const opts=trips.map((t,i)=>({i,d:S.solo(i,j),km:S.soloD(i,j)})).filter(o=>isFinite(o.d)).sort((a,b)=>a.d-b.d);
+    let r={p,j,ci,opts};
+    if(ci>=0){ const c=cars[ci]; const k=c.ord.indexOf(j);
+      // marginal cost of this person in final car
+      const without=S.best(ci,c.ord.filter(x=>x!==j));
+      r.extra=c.t-without.t; r.extraD=c.d-S.pathD(ci,without.ord);
+      let tt=0,cur=ci; for(let q=0;q<=k;q++){tt+=res.M.T[cur][S.P(c.ord[q])];cur=S.P(c.ord[q])} r.pickAt=tt; r.order=k+1; r.shared=c.ord.length>1;
+      r.notFirst=opts.length&&opts[0].i!==ci;
+    }
+    rows.push(r);
+  });
+  return rows;
+}
+function renderResults(res){
+  const {trips,persons,cars}=res; const rows=personRows(res); res.rows=rows;
+  const tl=i=>trips[i].name||'Trip '+(trips[i].i+1);
+  const pill=i=>`<span class="pill" style="background:${COLORS[trips[i].i%COLORS.length]}">T${trips[i].i+1}</span>`;
+  $('#resTbl tbody').innerHTML=rows.map(r=>{
+    const pn=esc(r.p.name||'Person '+(r.p.i+1));
+    const pp=`<div>${phone(r.p.phone)}</div>`;
+    if(r.ci<0) return `<tr><td><b>${pn}</b>${pp}</td><td colspan="5" style="background:var(--bad)">No trip fits (no free seat or above the max extra time)</td></tr>`;
+    const others=r.opts.filter(o=>o.i!==r.ci).slice(0,3).map(o=>`${pill(o.i)} ${fplus(o.d)}`).join('<br>');
+    return `<tr><td><b>${pn}</b>${pp}</td><td>${pill(r.ci)} <span class="big">${esc(tl(r.ci))}</span><div>Driver: ${phone(trips[r.ci].phone)}</div>${r.notFirst?'<div class="sub">Their nearest car was full or better used by someone else</div>':''}</td>
+      <td class="big">${fplus(r.extra)}</td><td>${fkm(r.extraD)}</td>
+      <td>Stop ${r.order}${r.shared?' (shared car)':''}<div class="sub">~${fmin(r.pickAt)} after trip start</div></td><td class="sub">${others||'—'}</td></tr>`}).join('');
+  $('#tripCards').innerHTML=cars.map(c=>{
+    const col=COLORS[c.trip.i%COLORS.length]; const ps=c.ord.map(j=>persons[j]);
+    return `<div class="tc" style="border-left-color:${col}"><div><span class="pill" style="background:${col}">T${c.trip.i+1}</span> <b>${esc(c.trip.name||'Trip '+(c.trip.i+1))}</b><div>Driver: ${phone(c.trip.phone)}</div></div>
+     ${ps.length?`<ol>${ps.map(p=>`<li>${esc(p.name||'Person '+(p.i+1))}<br>${phone(p.phone)}</li>`).join('')}</ol>`:'<div class="sub" style="margin:6px 0">No pickups – original route</div>'}
+     <div class="sub">Direct ${fmin(c.bt)} · ${(c.bd/1000).toFixed(1)} km${ps.length?`<br>With pickups ${fmin(c.t)} · ${(c.d/1000).toFixed(1)} km (<b>${fplus(c.t-c.bt)}</b>)`:''}</div>
+     <a href="${gm(c.trip.p,res.dest,ps.map(p=>p.p))}" target="_blank" rel="noopener">Open route in Google Maps ↗</a></div>`}).join('');
+  // heatmap
+  const S=res.S;
+  $('#heat').innerHTML=`<table class="hm"><thead><tr><th>Person</th>${trips.map((t,i)=>`<th>${pill(i)}</th>`).join('')}</tr></thead><tbody>
+   <tr><td class="sub">Direct trip time</td>${cars.map(c=>`<td class="sub">${fmin(c.bt)}</td>`).join('')}</tr>
+   ${persons.map((p,j)=>{const row=trips.map((t,i)=>S.solo(i,j)); const mn=Math.min(...row.filter(isFinite));
+     return `<tr><td><b>${esc(p.name||'Person '+(p.i+1))}</b></td>${row.map(v=>{const mm=Math.round(v/60);return `<td style="background:${heatBg(mm)}" class="${v===mn?'best':''}">${isFinite(v)?fplus(v):'—'}</td>`}).join('')}</tr>`}).join('')}
+   </tbody></table><div class="sub" style="margin-top:6px">Outlined = smallest detour for that person if they were the only passenger. Green ≤ 5 min, amber ≤ 15 min, rose above.</div>`;
+}
+
+function csv(){
+  if(!last) return '';
+  const q=s=>'"'+String(s).replace(/"/g,'""')+'"';
+  const tl=i=>last.trips[i].name||'Trip '+(last.trips[i].i+1);
+  const lines=[['Person','Person phone','Assigned trip','Driver phone','Extra time (min)','Extra distance (km)','Pickup stop','Minutes after trip start','Google Maps route'].map(q).join(',')];
+  for(const r of last.rows){ if(r.ci<0){lines.push([r.p.name,r.p.phone||'','No trip fits','','','','','',''].map(q).join(','));continue}
+    const c=last.cars[r.ci]; lines.push([r.p.name||'Person '+(r.p.i+1),r.p.phone||'',tl(r.ci),last.trips[r.ci].phone||'',Math.round(r.extra/60),(r.extraD/1000).toFixed(1),r.order,Math.round(r.pickAt/60),gm(c.trip.p,last.dest,c.ord.map(j=>last.persons[j].p))].map(q).join(',')); }
+  return lines.join('\n');
+}
+$('#csv').onclick=()=>{ if(!last) return status('Run the planner first.',1);
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['﻿'+csv()],{type:'text/csv'})); a.download='trip-pickup-plan.csv'; document.body.appendChild(a); a.click(); a.remove(); };
+$('#copy').onclick=async()=>{ if(!last) return status('Run the planner first.',1);
+  const txt=last.rows.map(r=>r.ci<0?`${r.p.name}: no trip fits`:`${r.p.name||'Person '+(r.p.i+1)}${r.p.phone?' ('+r.p.phone+')':''} → ${last.trips[r.ci].name||'Trip '+(last.trips[r.ci].i+1)}${last.trips[r.ci].phone?' – driver '+last.trips[r.ci].phone:''} (${fplus(r.extra)}, ${fkm(r.extraD)})`).join('\n');
+  try{await navigator.clipboard.writeText(txt);status('Results copied.')}catch(e){status('Copy was blocked by the browser.',1)} };
+
+load();
+if(!state.trips.length){state.trips=EXAMPLE.trips.map(([n,l])=>({name:n,phone:'',link:l,seats:4,active:true}));state.dest={name:EXAMPLE.dest[0],link:EXAMPLE.dest[1]};state.persons=EXAMPLE.persons.map(([n,l])=>({name:n,link:l}));}
+renderInputs(); initMap(); drawMarkersOnly();
+}
+</script>
+</body>
+</html>
