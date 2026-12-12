@@ -229,7 +229,7 @@ $('#depart').oninput=e=>{state.depart=e.target.value;save()};
 $('#maxExtra').oninput=e=>{state.maxExtra=e.target.value;save()};
 $('#addTrip').onclick=()=>{state.trips.push({name:'',phone:'',link:'',seats:4,active:true});save();renderInputs()};
 $('#addPerson').onclick=()=>{state.persons.push({name:'',phone:'',link:''});save();renderInputs()};
-$('#example').onclick=()=>{state.trips=EXAMPLE.trips.map(([n,l])=>({name:n,phone:'',link:l,seats:4,active:true}));state.dest={name:EXAMPLE.dest[0],link:EXAMPLE.dest[1]};state.persons=EXAMPLE.persons.map(([n,l])=>({name:n,link:l}));save();renderInputs();drawMarkersOnly()};
+$('#example').onclick=()=>{state.trips=EXAMPLE.trips.map(([n,l])=>({name:n,phone:'',link:l,seats:4,active:true}));state.dest={name:EXAMPLE.dest[0],link:EXAMPLE.dest[1]};state.persons=EXAMPLE.persons.map(([n,l])=>({name:n,phone:'',link:l}));save();renderInputs();drawMarkersOnly()};
 $('#clear').onclick=()=>{state.trips=[{name:'',phone:'',link:'',seats:4,active:true}];state.dest={name:'',link:''};state.persons=[{name:'',link:''}];save();renderInputs()};
 
 function status(html,err){$('#status').innerHTML=html?`<div class="msg${err?' err':''}">${html}</div>`:''}
@@ -441,7 +441,7 @@ $('#copy').onclick=async()=>{ if(!last) return status('Run the planner first.',1
   try{await navigator.clipboard.writeText(txt);status('Results copied.')}catch(e){status('Copy was blocked by the browser.',1)} };
 
 load();
-if(!state.trips.length){state.trips=EXAMPLE.trips.map(([n,l])=>({name:n,phone:'',link:l,seats:4,active:true}));state.dest={name:EXAMPLE.dest[0],link:EXAMPLE.dest[1]};state.persons=EXAMPLE.persons.map(([n,l])=>({name:n,link:l}));}
+if(!state.trips.length){state.trips=[{name:'',phone:'',link:'',seats:4,active:true}];state.dest={name:'',link:''};state.persons=[{name:'',phone:'',link:''}];}
 renderInputs(); initMap(); drawMarkersOnly();
 }
 </script>
